@@ -64,6 +64,10 @@
   .sync-row{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 0;font-size:11.5px;color:var(--muted);}
   #syncBtn{border:none;background:none;color:var(--teal-dark);font-weight:bold;font-size:12px;padding:2px 4px;cursor:pointer;}
 
+  #addedMsg{font-size:12.5px;font-weight:bold;color:var(--teal-dark);padding:6px 2px 0;display:none;}
+  body.mode-purchase #addedMsg{color:var(--amber);}
+  .add-more-btn{display:block;width:100%;margin-top:10px;border:2px dashed var(--teal);background:#fff;color:var(--teal-dark);border-radius:12px;padding:12px;font-weight:bold;font-size:14px;cursor:pointer;font-family:Arial,Helvetica,sans-serif;}
+  body.mode-purchase .add-more-btn{border-color:var(--amber);color:var(--amber);}
   .results{padding:10px 20px 0;display:flex;flex-direction:column;gap:8px;}
   .result-item{background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px rgba(15,60,45,.06);}
   .r-name{font-weight:bold;font-size:14.5px;}
@@ -266,6 +270,7 @@
       <span id="syncStatus">—</span>
       <button id="syncBtn" type="button">🔄 Sync</button>
     </div>
+    <div id="addedMsg"></div>
   </div>
 
   <div class="results" id="results"></div>
@@ -283,6 +288,7 @@
       </div>
       <div id="billCard"></div>
     </div>
+    <button type="button" class="add-more-btn" id="addMoreSale">➕ আরও Medicine যোগ করো</button>
   </div>
 
   <!-- PURCHASE list -->
@@ -291,6 +297,7 @@
     <div class="bill-card">
       <div id="purchaseCard"></div>
     </div>
+    <button type="button" class="add-more-btn" id="addMorePurchase">➕ আরও Medicine যোগ করো</button>
   </div>
 
 </div>
@@ -479,6 +486,22 @@ const pPdfBtn = document.getElementById('pPdfBtn');
 const pWhatsappBtn = document.getElementById('pWhatsappBtn');
 const purchaseRefEl = document.getElementById('purchaseRefNo');
 
+let addedTimer = null;
+function afterAdd(name){
+  searchInput.value = '';
+  renderResults();
+  const m = document.getElementById('addedMsg');
+  m.textContent = '✓ ' + name + ' যোগ হয়েছে — পরের medicine সার্চ করো';
+  m.style.display = 'block';
+  clearTimeout(addedTimer);
+  addedTimer = setTimeout(() => { m.style.display = 'none'; }, 3500);
+  searchInput.focus({ preventScroll: true });
+}
+function goToSearch(){
+  document.querySelector('.search-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setTimeout(() => searchInput.focus({ preventScroll: true }), 350);
+}
+
 function formatRs(n){ return 'Rs. ' + Number(n).toLocaleString('en-IN'); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -661,6 +684,7 @@ function addToBill(item){
     bill.push({ name: item.name, price: item.price, qty: 1, stock: item.stock, batchNo: item.batchNo, expDate: item.expDate });
   }
   renderBill();
+  afterAdd(item.name);
 }
 
 function renderBill(){
@@ -940,9 +964,8 @@ function addToPurchase(item, isNew){
       isNew: !!isNew
     });
   }
-  searchInput.value = '';
-  renderResults();
   renderPurchase();
+  afterAdd(item.name);
 }
 
 function purchaseTotal(){
@@ -1159,6 +1182,8 @@ pConfirmBtn.addEventListener('click', async () => {
 });
 
 /* ---------- Init ---------- */
+document.getElementById('addMoreSale').addEventListener('click', goToSearch);
+document.getElementById('addMorePurchase').addEventListener('click', goToSearch);
 searchInput.addEventListener('input', renderResults);
 clearSearch.addEventListener('click', () => { searchInput.value=''; renderResults(); searchInput.focus(); });
 syncBtn.addEventListener('click', () => syncFromSheet(false));
