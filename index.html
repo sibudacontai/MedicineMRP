@@ -342,14 +342,26 @@
     <div class="purchase-only">
       <div class="total-row-combo">
         <div class="combo-col">
-          <span class="combo-label">Total Items</span>
-          <span class="combo-value" id="pTotalItems">0</span>
+          <span class="combo-label">Total Amount</span>
+          <span class="combo-value" id="pTotalCost">Rs. 0</span>
+          <span id="pTotalItems" style="display:none">0</span>
         </div>
         <div class="combo-col">
-          <span class="combo-label">Total Purchase Cost</span>
-          <span class="combo-value net-value" id="pTotalCost">Rs. 0</span>
+          <span class="combo-label">Discount <span id="pDiscountUnitLabel">(Rs.)</span></span>
+          <span class="combo-value discount-inputs">
+            <input type="number" id="pDiscountInput" min="0" value="0" />
+            <select id="pDiscountType">
+              <option value="flat">Rs.</option>
+              <option value="percent">%</option>
+            </select>
+          </span>
+        </div>
+        <div class="combo-col">
+          <span class="combo-label">Net Amount</span>
+          <span class="combo-value net-value" id="pNetCost">Rs. 0</span>
         </div>
       </div>
+      <div class="total-row" id="pDiscountAmtRow" style="display:none;"><span>Discount Amount</span><span id="pDiscountAmtDisplay">Rs. 0</span></div>
       <div class="bill-btns">
         <button id="pClearAll">Clear All</button>
         <button id="pPrintBtn" disabled>🖨 Print</button>
@@ -424,7 +436,9 @@
     <tbody id="qTableBody"></tbody>
   </table>
   <div class="p-totals">
-    <div class="net"><span>Total Purchase Cost</span><span id="qTotal"></span></div>
+    <div><span>Total Amount</span><span id="qTotal"></span></div>
+    <div><span>Discount</span><span id="qDiscount"></span></div>
+    <div class="net"><span>Net Amount</span><span id="qNet"></span></div>
   </div>
   <div class="p-footer">Purchase record</div>
 </div>
@@ -485,6 +499,11 @@ const pPrintBtn = document.getElementById('pPrintBtn');
 const pPdfBtn = document.getElementById('pPdfBtn');
 const pWhatsappBtn = document.getElementById('pWhatsappBtn');
 const purchaseRefEl = document.getElementById('purchaseRefNo');
+const pNetCostEl = document.getElementById('pNetCost');
+const pDiscountInput = document.getElementById('pDiscountInput');
+const pDiscountType = document.getElementById('pDiscountType');
+const pDiscountAmtRow = document.getElementById('pDiscountAmtRow');
+const pDiscountAmtDisplay = document.getElementById('pDiscountAmtDisplay');
 
 let addedTimer = null;
 let autoInvoiceDate = '', autoPurchaseDate = '';
@@ -987,10 +1006,37 @@ function addToPurchase(item, isNew){
 function purchaseTotal(){
   return pbill.reduce((s, p) => s + (p.qty || 0) * (p.cost || 0), 0);
 }
+function purchaseDiscountRaw(){
+  let raw = parseFloat(pDiscountInput.value);
+  if(isNaN(raw) || raw < 0) raw = 0;
+  if(pDiscountType.value === 'percent' && raw > 100) raw = 100;
+  return raw;
+}
+function computePurchaseDiscount(total){
+  const raw = purchaseDiscountRaw();
+  let d = pDiscountType.value === 'percent' ? total * raw / 100 : raw;
+  if(d > total) d = total;
+  return Math.round(d * 100) / 100;
+}
+function resetPurchaseDiscount(){
+  pDiscountInput.value = 0;
+  pDiscountType.value = 'flat';
+}
 function updatePurchaseTotals(){
   pItemCountEl.textContent = pbill.length + ' items';
   pTotalItemsEl.textContent = pbill.length;
-  pTotalCostEl.textContent = formatRs(Math.round(purchaseTotal() * 100) / 100);
+  const pt = purchaseTotal();
+  const pd = computePurchaseDiscount(pt);
+  const pRaw = purchaseDiscountRaw();
+  document.getElementById('pDiscountUnitLabel').textContent = pDiscountType.value === 'percent' ? '(%)' : '(Rs.)';
+  if(pDiscountType.value === 'percent'){
+    pDiscountAmtRow.style.display = 'flex';
+    pDiscountAmtDisplay.textContent = formatRs(pd) + ' (' + pRaw + '%)';
+  } else {
+    pDiscountAmtRow.style.display = 'none';
+  }
+  pTotalCostEl.textContent = formatRs(Math.round(pt * 100) / 100);
+  pNetCostEl.textContent = formatRs(Math.max(0, Math.round((pt - pd) * 100) / 100));
   const none = pbill.length === 0;
   pConfirmBtn.disabled = none;
   pPrintBtn.disabled = none;
@@ -1066,7 +1112,13 @@ function preparePurchasePrintArea(){
     tr.innerHTML = `<td>${idx + 1}</td><td>${esc(p.name)}</td><td>${esc(p.batchNo || '—')}</td><td>${esc(p.expDate || '—')}</td><td class="num">${p.qty}</td><td class="num">${p.cost}</td><td class="num">${Math.round(p.qty * p.cost * 100) / 100}</td>`;
     tbody.appendChild(tr);
   });
-  document.getElementById('qTotal').textContent = formatRs(Math.round(purchaseTotal() * 100) / 100);
+  const qt = Math.round(purchaseTotal() * 100) / 100;
+  const qd = computePurchaseDiscount(qt);
+  let qLabel = formatRs(qd);
+  if(pDiscountType.value === 'percent') qLabel += ' (' + purchaseDiscountRaw() + '%)';
+  document.getElementById('qTotal').textContent = formatRs(qt);
+  document.getElementById('qDiscount').textContent = qLabel;
+  document.getElementById('qNet').textContent = formatRs(Math.max(0, Math.round((qt - qd) * 100) / 100));
 }
 // Purchase PDF: SUPPLIER NAME_DD.MM.YYYY_SL NO
 function buildPurchaseFileName(){
@@ -1131,6 +1183,7 @@ pClearAllBtn.addEventListener('click', () => {
   if(pbill.length === 0) return;
   if(confirm('Purchase list থেকে সব মুছে ফেলবে?')){
     pbill = [];
+    resetPurchaseDiscount();
     renderPurchase();
   }
 });
@@ -1181,6 +1234,7 @@ pConfirmBtn.addEventListener('click', async () => {
     localStorage.setItem('pharm_purchase_counter', String(c));
     initPurchaseRef();
     pbill = [];
+    resetPurchaseDiscount();
     supplierNameEl.value = '';
     supplierBillNoEl.value = '';
     setTodayPurchaseDate();
@@ -1196,6 +1250,8 @@ pConfirmBtn.addEventListener('click', async () => {
 });
 
 /* ---------- Init ---------- */
+pDiscountInput.addEventListener('input', updatePurchaseTotals);
+pDiscountType.addEventListener('change', updatePurchaseTotals);
 document.getElementById('addMoreSale').addEventListener('click', goToSearch);
 document.getElementById('addMorePurchase').addEventListener('click', goToSearch);
 searchInput.addEventListener('input', renderResults);
