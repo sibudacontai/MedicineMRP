@@ -217,7 +217,7 @@
       </div>
       <div class="invoice-field">
         <label>Date</label>
-        <input type="text" id="invoiceDate" class="readonly" readonly />
+        <input type="date" id="invoiceDate" />
       </div>
     </div>
     <div class="invoice-row">
@@ -487,6 +487,16 @@ const pWhatsappBtn = document.getElementById('pWhatsappBtn');
 const purchaseRefEl = document.getElementById('purchaseRefNo');
 
 let addedTimer = null;
+let autoInvoiceDate = '', autoPurchaseDate = '';
+function todayISO(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtIsoDate(v){
+  if(!v) v = todayISO();
+  const [y,m,d] = v.split('-');
+  return `${d}/${m}/${y}`;
+}
 function afterAdd(name){
   searchInput.value = '';
   renderResults();
@@ -522,7 +532,8 @@ function initInvoice(){
   const dd = String(d.getDate()).padStart(2,'0');
   const mm = String(d.getMonth()+1).padStart(2,'0');
   const yyyy = d.getFullYear();
-  invoiceDateEl.value = `${dd}/${mm}/${yyyy}`;
+  autoInvoiceDate = todayISO();
+  invoiceDateEl.value = autoInvoiceDate;
 
   let counter = parseInt(localStorage.getItem('pharm_invoice_counter') || '0', 10);
   counter += 1;
@@ -536,8 +547,8 @@ function initPurchaseRef(){
   purchaseRefEl.value = `PU${yy}-${String(counter).padStart(4,'0')}`;
 }
 function setTodayPurchaseDate(){
-  const d = new Date();
-  purchaseDateEl.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  autoPurchaseDate = todayISO();
+  purchaseDateEl.value = autoPurchaseDate;
 }
 
 /* ---------- Config ---------- */
@@ -796,7 +807,7 @@ clearAllBtn.addEventListener('click', () => {
 /* ---------- Print / PDF ---------- */
 function preparePrintArea(){
   document.getElementById('pInvoiceNo').textContent = invoiceNoEl.value;
-  document.getElementById('pDate').textContent = invoiceDateEl.value;
+  document.getElementById('pDate').textContent = fmtIsoDate(invoiceDateEl.value);
   document.getElementById('pCustomerName').textContent = customerNameEl.value || '—';
   document.getElementById('pCustomerMobile').textContent = customerMobileEl.value || '—';
   document.getElementById('pCustomerAddress').textContent = customerAddressEl.value || '—';
@@ -833,7 +844,7 @@ printBtn.addEventListener('click', () => {
 
 function buildFileName(){
   const invNo = (invoiceNoEl.value || 'Invoice').replace(/[\/\\:*?"<>|]/g, '-');
-  const dateStr = (invoiceDateEl.value || '').replace(/\//g, '-');
+  const dateStr = fmtIsoDate(invoiceDateEl.value).replace(/\//g, '-');
   const patientRaw = customerNameEl.value.trim() || 'Patient';
   const patient = patientRaw.replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
   return `${invNo}_${dateStr}_${patient}.pdf`;
@@ -1187,6 +1198,14 @@ document.getElementById('addMorePurchase').addEventListener('click', goToSearch)
 searchInput.addEventListener('input', renderResults);
 clearSearch.addEventListener('click', () => { searchInput.value=''; renderResults(); searchInput.focus(); });
 syncBtn.addEventListener('click', () => syncFromSheet(false));
+
+// If the page stays open overnight, move untouched dates to today
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState !== 'visible') return;
+  const t = todayISO();
+  if(invoiceDateEl.value === autoInvoiceDate && autoInvoiceDate !== t){ autoInvoiceDate = t; invoiceDateEl.value = t; }
+  if(purchaseDateEl.value === autoPurchaseDate && autoPurchaseDate !== t){ autoPurchaseDate = t; purchaseDateEl.value = t; }
+});
 
 initInvoice();
 initPurchaseRef();
