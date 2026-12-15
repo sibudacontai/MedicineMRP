@@ -842,12 +842,17 @@ printBtn.addEventListener('click', () => {
   window.print();
 });
 
+function serialOf(ref){
+  const m = String(ref || '').match(/(\d+)\s*$/);
+  return m ? m[1] : String(ref || '');
+}
+function safeName(t, fallback){
+  const x = String(t || '').replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+  return x || fallback;
+}
+// Sale PDF: CUSTOMER NAME_DD.MM.YYYY_SL NO
 function buildFileName(){
-  const invNo = (invoiceNoEl.value || 'Invoice').replace(/[\/\\:*?"<>|]/g, '-');
-  const dateStr = fmtIsoDate(invoiceDateEl.value).replace(/\//g, '-');
-  const patientRaw = customerNameEl.value.trim() || 'Patient';
-  const patient = patientRaw.replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
-  return `${invNo}_${dateStr}_${patient}.pdf`;
+  return `${safeName(customerNameEl.value, 'Customer')}_${fmtIsoDate(invoiceDateEl.value).replace(/\//g, '.')}_${serialOf(invoiceNoEl.value)}.pdf`;
 }
 
 async function generatePdfBlob(kind){
@@ -1063,11 +1068,9 @@ function preparePurchasePrintArea(){
   });
   document.getElementById('qTotal').textContent = formatRs(Math.round(purchaseTotal() * 100) / 100);
 }
+// Purchase PDF: SUPPLIER NAME_DD.MM.YYYY_SL NO
 function buildPurchaseFileName(){
-  const ref = (purchaseRefEl.value || 'Purchase').replace(/[\/\\:*?"<>|]/g, '-');
-  const dateStr = fmtPurchaseDate().replace(/\//g, '-');
-  const sup = (supplierNameEl.value.trim() || 'Supplier').replace(/[\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
-  return `${ref}_${dateStr}_${sup}.pdf`;
+  return `${safeName(supplierNameEl.value, 'Supplier')}_${fmtIsoDate(purchaseDateEl.value).replace(/\//g, '.')}_${serialOf(purchaseRefEl.value)}.pdf`;
 }
 
 pPrintBtn.addEventListener('click', () => {
