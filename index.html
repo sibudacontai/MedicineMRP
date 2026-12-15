@@ -171,8 +171,8 @@
   .p-footer{text-align:center;font-size:11px;color:#000;margin-top:14px;}
 
   @media print{
-    @page{ size: 210mm 148mm; margin: 10mm; }
-    html, body{ height: auto !important; margin:0; padding:0; }
+    @page{ size: A4 portrait; margin: 10mm; }
+    html, body{ height: auto !important; margin:0; padding:0; background:#fff !important; }
     #app, .total-bar, .modal-bg{ display:none !important; }
     #printArea, #printAreaP{ display:none !important; }
     body:not(.printing-purchase) #printArea,
@@ -828,7 +828,7 @@ async function generatePdfBlob(kind){
   const imgData = canvas.toDataURL('image/jpeg', 0.95);
 
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const imgW = pageW - 14;
