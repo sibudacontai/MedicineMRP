@@ -1208,13 +1208,38 @@ async function fetchBalances(sheetId, tab, map, infoMap){
   } catch(e){ /* ignore */ }
 }
 function fillDatalists(){ /* suggestions are built live from CUST_BAL / SUP_BAL */ }
+// Preferred: read straight from the Apps Script (exact values). Fallback: published-sheet CSV.
+async function fetchPartiesFromScript(cfg){
+  if(!cfg.scriptUrl) return false;
+  try{
+    const url = cfg.scriptUrl + (cfg.scriptUrl.indexOf('?') >= 0 ? '&' : '?') + 'action=parties&t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store' });
+    const d = await res.json();
+    if(!d || !d.success || !Array.isArray(d.customers)) return false;
+    const load = (list, bal, info) => {
+      bal.clear(); info.clear();
+      list.forEach(r => {
+        const k = ledgerKey(r.party);
+        if(!k) return;
+        bal.set(k, Number(r.balance) || 0);
+        info.set(k, { mobile: String(r.mobile || '').trim(), address: String(r.address || '').trim() });
+      });
+    };
+    load(d.customers, CUST_BAL, CUST_INFO);
+    load(d.suppliers || [], SUP_BAL, SUP_INFO);
+    return true;
+  } catch(e){ return false; }
+}
 async function loadLedgers(){
   const cfg = getConfig();
-  if(!cfg.sheetId) return;
-  await Promise.all([
-    fetchBalances(cfg.sheetId, 'Customer Balances', CUST_BAL, CUST_INFO),
-    fetchBalances(cfg.sheetId, 'Supplier Balances', SUP_BAL, SUP_INFO)
-  ]);
+  if(!cfg.sheetId && !cfg.scriptUrl) return;
+  const viaScript = await fetchPartiesFromScript(cfg);
+  if(!viaScript && cfg.sheetId){
+    await Promise.all([
+      fetchBalances(cfg.sheetId, 'Customer Balances', CUST_BAL, CUST_INFO),
+      fetchBalances(cfg.sheetId, 'Supplier Balances', SUP_BAL, SUP_INFO)
+    ]);
+  }
   fillDatalists();
   applySale();
   applyPur();
