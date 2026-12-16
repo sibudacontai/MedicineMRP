@@ -1156,9 +1156,10 @@ checkoutBtn.addEventListener('click', async () => {
   }
   if(allOk){
     let ledgerOk = true;
+    LEDGER_OLD = false;
     if(ledgerPayload) ledgerOk = await postLedger(cfg, ledgerPayload);
     const finalMsg = ledgerOk ? 'বিল সম্পন্ন ✓ Stock আপডেট হয়ে গেছে' : '⚠ Stock আপডেট হয়েছে, কিন্তু Ledger আপডেট হয়নি — Apps Script নতুন version deploy করা আছে কিনা দেখো';
-    checkoutMsg.textContent = finalMsg;
+    checkoutMsg.textContent = noteOld(finalMsg);
     bill = [];
     discountInput.value = '0.00';
     discountTypeEl.value = 'flat';
@@ -1170,7 +1171,7 @@ checkoutBtn.addEventListener('click', async () => {
     customerMobileEl.value = '';
     customerAddressEl.value = '';
     applySale();
-    checkoutMsg.textContent = finalMsg;
+    checkoutMsg.textContent = noteOld(finalMsg);
   } else {
     checkoutMsg.textContent = 'কিছু item update করতে সমস্যা হয়েছে — আবার চেষ্টা করো';
     checkoutBtn.disabled = false;
@@ -1231,14 +1232,28 @@ function applyPrev(map, nameEl, inputEl, typeEl, hintEl, manual){
   inputEl.value = bal ? Math.abs(bal).toFixed(2) : '0.00';
   typeEl.value = bal < 0 ? 'advance' : 'due';
 }
+function addInfoHint(map, nameEl, hintEl, mEl, aEl){
+  if(!ledgerKey(nameEl.value)) return;
+  if(map.has(ledgerKey(nameEl.value))){
+    const info = map.get(ledgerKey(nameEl.value)) || {};
+    const miss = [];
+    if(!info.address) miss.push('ঠিকানা');
+    if(!info.mobile) miss.push('মোবাইল');
+    if(miss.length) hintEl.textContent += ' • ' + miss.join(', ') + ' সেভ করা নেই — লিখে Confirm করলে সেভ হবে';
+  } else {
+    hintEl.textContent += ' • ঠিকানা/মোবাইল/Pre Due লিখে Confirm করলে সেভ হবে';
+  }
+}
 function applySale(){
   fillIfKnown(CUST_INFO, customerNameEl, customerMobileEl, customerAddressEl, AUTO_CUST);
   applyPrev(CUST_BAL, customerNameEl, prevInput, prevType, document.getElementById('custHint'), prevManualSale);
+  addInfoHint(CUST_INFO, customerNameEl, document.getElementById('custHint'), customerMobileEl, customerAddressEl);
   updateNetAmount();
 }
 function applyPur(){
   fillIfKnown(SUP_INFO, supplierNameEl, supplierMobileEl, supplierAddressEl, AUTO_SUP);
   applyPrev(SUP_BAL, supplierNameEl, pPrevInput, pPrevType, document.getElementById('supHint'), prevManualPur);
+  addInfoHint(SUP_INFO, supplierNameEl, document.getElementById('supHint'), supplierMobileEl, supplierAddressEl);
   updatePurchaseTotals();
 }
 
@@ -1277,8 +1292,13 @@ async function postLedger(cfg, payload){
       body: JSON.stringify(payload)
     });
     const data = await res.json();
+    if(data.success && data.v !== 2) LEDGER_OLD = true;   // server script is an old version (no Address support)
     return !!data.success;
   } catch(err){ return false; }
+}
+let LEDGER_OLD = false;
+function noteOld(m){
+  return LEDGER_OLD ? m + ' | ⚠ Apps Script পুরনো version-এ আছে (ঠিকানা সেভ হবে না) — নতুন Code.gs বসিয়ে New version deploy করো' : m;
 }
 
 
@@ -1653,9 +1673,10 @@ pConfirmBtn.addEventListener('click', async () => {
 
   if(failed.length === 0){
     let pLedgerOk = true;
+    LEDGER_OLD = false;
     if(ledgerPayload) pLedgerOk = await postLedger(cfg, ledgerPayload);
     const pFinalMsg = pLedgerOk ? 'Purchase সম্পন্ন ✓ Stock যোগ হয়ে গেছে' : '⚠ Stock যোগ হয়েছে, কিন্তু Ledger আপডেট হয়নি — Apps Script নতুন version deploy করা আছে কিনা দেখো';
-    pMsg.textContent = pFinalMsg;
+    pMsg.textContent = noteOld(pFinalMsg);
     const c = parseInt(localStorage.getItem('pharm_purchase_counter') || '0', 10) + 1;
     localStorage.setItem('pharm_purchase_counter', String(c));
     initPurchaseRef();
@@ -1668,7 +1689,7 @@ pConfirmBtn.addEventListener('click', async () => {
     setTodayPurchaseDate();
     renderPurchase();
     applyPur();
-    pMsg.textContent = pFinalMsg;
+    pMsg.textContent = noteOld(pFinalMsg);
     syncFromSheet(true);
   } else {
     // keep only failed items so retry doesn't double-add the successful ones
