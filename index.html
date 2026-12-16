@@ -49,7 +49,16 @@
   }
   .invoice-row{display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
   .invoice-row:last-child{margin-bottom:0;}
-  .invoice-field{flex:1;min-width:110px;}
+  .invoice-field{flex:1;min-width:110px;position:relative;}
+  .sugg{display:none;position:absolute;left:0;top:100%;margin-top:3px;min-width:270px;max-width:92vw;background:#fff;border:1px solid #cfe3da;border-radius:10px;box-shadow:0 6px 18px rgba(15,60,45,.2);z-index:45;overflow:hidden;}
+  .sugg.show{display:block;}
+  .sugg-item{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line);}
+  .sugg-item:last-child{border-bottom:none;}
+  .sugg-item.active,.sugg-item:hover{background:#e9f6f0;}
+  .sugg-name{font-weight:bold;font-size:14px;color:#173229;}
+  .sugg-sub{font-size:11.5px;color:var(--muted);margin-top:1px;}
+  .sugg-due{color:var(--stamp);font-weight:bold;}
+  .sugg-adv{color:var(--teal-dark);font-weight:bold;}
   .invoice-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:bold;text-transform:uppercase;letter-spacing:.03em;}
   .invoice-field input{width:100%;border:2px solid #d3e6de;border-radius:8px;padding:8px 9px;font-size:13.5px;font-family:Arial,Helvetica,sans-serif;color:#173229;}
   .invoice-field input:focus{outline:none;border-color:var(--teal);}
@@ -199,8 +208,6 @@
 </style>
 </head>
 <body class="mode-sale">
-<datalist id="custList"></datalist>
-<datalist id="supList"></datalist>
 <div id="app">
 
   <header>
@@ -230,7 +237,8 @@
     <div class="invoice-row">
       <div class="invoice-field">
         <label>Patient Name</label>
-        <input type="text" id="customerName" placeholder="(optional)" list="custList" autocomplete="off" />
+        <input type="text" id="customerName" placeholder="(optional)" autocomplete="off" />
+        <div class="sugg" id="custSugg"></div>
       </div>
       <div class="invoice-field">
         <label>Address</label>
@@ -259,11 +267,22 @@
     <div class="invoice-row">
       <div class="invoice-field">
         <label>Supplier / Distributor</label>
-        <input type="text" id="supplierName" placeholder="e.g. Sen Pharma" list="supList" autocomplete="off" />
+        <input type="text" id="supplierName" placeholder="e.g. Sen Pharma" autocomplete="off" />
+        <div class="sugg" id="supSugg"></div>
       </div>
       <div class="invoice-field">
         <label>Supplier Bill No</label>
         <input type="text" id="supplierBillNo" placeholder="(optional)" />
+      </div>
+    </div>
+    <div class="invoice-row">
+      <div class="invoice-field">
+        <label>Supplier Address</label>
+        <input type="text" id="supplierAddress" placeholder="(optional)" />
+      </div>
+      <div class="invoice-field">
+        <label>Supplier Mobile</label>
+        <input type="text" id="supplierMobile" placeholder="(optional)" />
       </div>
     </div>
     <div id="supHint" class="ledger-hint"></div>
@@ -492,6 +511,10 @@
     <div><b>Supplier:</b> <span id="qSupplier"></span></div>
     <div><b>Supplier Bill No:</b> <span id="qBillNo"></span></div>
   </div>
+  <div class="p-meta">
+    <div><b>Address:</b> <span id="qSupAddress"></span></div>
+    <div><b>Mobile:</b> <span id="qSupMobile"></span></div>
+  </div>
   <table class="p-table">
     <thead><tr><th>SL No.</th><th>Medicine</th><th>Batch No</th><th>Exp Date</th><th class="num">Qty</th><th class="num">Buy Rate</th><th class="num">Amount</th></tr></thead>
     <tbody id="qTableBody"></tbody>
@@ -544,6 +567,8 @@ const invoiceDateEl = document.getElementById('invoiceDate');
 const customerNameEl = document.getElementById('customerName');
 const customerMobileEl = document.getElementById('customerMobile');
 const customerAddressEl = document.getElementById('customerAddress');
+const supplierMobileEl = document.getElementById('supplierMobile');
+const supplierAddressEl = document.getElementById('supplierAddress');
 const pdfBtn = document.getElementById('pdfBtn');
 const whatsappBtn = document.getElementById('whatsappBtn');
 const prevInput = document.getElementById('prevInput');
@@ -968,7 +993,7 @@ paidFullBtn.addEventListener('click', () => {
   paidInput.value = Math.max(0, dueCalc(lastSaleNet, prevInput, prevType).final).toFixed(2);
   updateNetAmount();
 });
-customerNameEl.addEventListener('input', () => { prevManualSale = false; applySale(); });
+
 
 clearAllBtn.addEventListener('click', () => {
   if(bill.length === 0) return;
@@ -1159,39 +1184,35 @@ let lastSaleNet = 0, lastPurNet = 0;
 let prevManualSale = false, prevManualPur = false;
 let pendingPurLedger = null;
 const CUST_BAL = new Map(), SUP_BAL = new Map();
+const CUST_INFO = new Map(), SUP_INFO = new Map(); // key -> {mobile, address}
 
 function ledgerKey(n){ return String(n || '').trim().replace(/\s+/g, ' ').toUpperCase(); }
 
-async function fetchBalances(sheetId, tab, map){
+async function fetchBalances(sheetId, tab, map, infoMap){
   try{
     const url = 'https://docs.google.com/spreadsheets/d/' + sheetId + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(tab);
     const res = await fetch(url, { cache: 'no-store' });
     if(!res.ok) return;
     const rows = parseCSV(await res.text());
     if(!rows.length || !/^party/i.test((rows[0][0] || '').trim()) || !/balance/i.test(rows[0][1] || '')) return;
-    map.clear();
+    map.clear(); infoMap.clear();
     for(let i = 1; i < rows.length; i++){
       const k = ledgerKey(rows[i][0]);
       const v = parseFloat(String(rows[i][1] || '').replace(/,/g, ''));
-      if(k && !isNaN(v)) map.set(k, v);
+      if(k && !isNaN(v)){
+        map.set(k, v);
+        infoMap.set(k, { mobile: String(rows[i][2] || '').trim(), address: String(rows[i][4] || '').trim() });
+      }
     }
   } catch(e){ /* ignore */ }
 }
-function fillDatalists(){
-  const cl = document.getElementById('custList');
-  const sl = document.getElementById('supList');
-  cl.innerHTML = '';
-  sl.innerHTML = '';
-  [...CUST_BAL.keys()].sort().forEach(k => { const o = document.createElement('option'); o.value = k; cl.appendChild(o); });
-  const sups = new Set([...KNOWN_SUPPLIERS, ...SUP_BAL.keys()]);
-  [...sups].sort().forEach(k => { const o = document.createElement('option'); o.value = k; sl.appendChild(o); });
-}
+function fillDatalists(){ /* suggestions are built live from CUST_BAL / SUP_BAL */ }
 async function loadLedgers(){
   const cfg = getConfig();
   if(!cfg.sheetId) return;
   await Promise.all([
-    fetchBalances(cfg.sheetId, 'Customer Balances', CUST_BAL),
-    fetchBalances(cfg.sheetId, 'Supplier Balances', SUP_BAL)
+    fetchBalances(cfg.sheetId, 'Customer Balances', CUST_BAL, CUST_INFO),
+    fetchBalances(cfg.sheetId, 'Supplier Balances', SUP_BAL, SUP_INFO)
   ]);
   fillDatalists();
   applySale();
@@ -1211,32 +1232,34 @@ function applyPrev(map, nameEl, inputEl, typeEl, hintEl, manual){
   typeEl.value = bal < 0 ? 'advance' : 'due';
 }
 function applySale(){
+  fillIfKnown(CUST_INFO, customerNameEl, customerMobileEl, customerAddressEl, AUTO_CUST);
   applyPrev(CUST_BAL, customerNameEl, prevInput, prevType, document.getElementById('custHint'), prevManualSale);
   updateNetAmount();
 }
 function applyPur(){
+  fillIfKnown(SUP_INFO, supplierNameEl, supplierMobileEl, supplierAddressEl, AUTO_SUP);
   applyPrev(SUP_BAL, supplierNameEl, pPrevInput, pPrevType, document.getElementById('supHint'), prevManualPur);
   updatePurchaseTotals();
 }
 
-function buildLedgerPayload(kind, party, mobile, refNo, dateIso, net, inputEl, typeEl, paidEl){
+function buildLedgerPayload(kind, party, mobile, refNo, dateIso, net, inputEl, typeEl, paidEl, address){
   const key = ledgerKey(party);
   if(!key) return null;
   const c = dueCalc(net, inputEl, typeEl);
   let paid = parseFloat(paidEl.value);
   if(isNaN(paid) || paid < 0) paid = 0;
   return {
-    action: 'ledger', kind: kind, party: key, mobile: mobile || '',
+    action: 'ledger', kind: kind, party: key, mobile: mobile || '', address: address || '',
     refNo: refNo, date: dateIso || todayISO(),
     billAmount: net, prevBalance: c.signed, paid: paid,
     newBalance: Math.round((c.final - paid) * 100) / 100
   };
 }
 function buildSaleLedger(){
-  return buildLedgerPayload('customer', customerNameEl.value, customerMobileEl.value.trim(), invoiceNoEl.value, invoiceDateEl.value, lastSaleNet, prevInput, prevType, paidInput);
+  return buildLedgerPayload('customer', customerNameEl.value, customerMobileEl.value.trim(), invoiceNoEl.value, invoiceDateEl.value, lastSaleNet, prevInput, prevType, paidInput, customerAddressEl.value.trim());
 }
 function buildPurLedger(){
-  return buildLedgerPayload('supplier', supplierNameEl.value, '', purchaseRefEl.value, purchaseDateEl.value, lastPurNet, pPrevInput, pPrevType, pPaidInput);
+  return buildLedgerPayload('supplier', supplierNameEl.value, supplierMobileEl.value.trim(), purchaseRefEl.value, purchaseDateEl.value, lastPurNet, pPrevInput, pPrevType, pPaidInput, supplierAddressEl.value.trim());
 }
 function confirmLedgerText(pl){
   const bal = pl.newBalance;
@@ -1257,6 +1280,105 @@ async function postLedger(cfg, payload){
     return !!data.success;
   } catch(err){ return false; }
 }
+
+
+/* ---------- Name suggestions (customer / supplier) ---------- */
+const AUTO_CUST = { mobile: '', address: '' }, AUTO_SUP = { mobile: '', address: '' };
+
+function fillIfKnown(map, nameEl, mEl, aEl, auto){
+  const info = map.get(ledgerKey(nameEl.value));
+  if(!info) return;
+  if(!mEl.value.trim() && info.mobile){ mEl.value = info.mobile; auto.mobile = info.mobile; }
+  if(!aEl.value.trim() && info.address){ aEl.value = info.address; auto.address = info.address; }
+}
+function clearAuto(mEl, aEl, auto){
+  if(auto.mobile && mEl.value === auto.mobile) mEl.value = '';
+  if(auto.address && aEl.value === auto.address) aEl.value = '';
+  auto.mobile = ''; auto.address = '';
+}
+function editDist(a, b){
+  const m = a.length, n = b.length;
+  let prev = [];
+  for(let j = 0; j <= n; j++) prev[j] = j;
+  for(let i = 1; i <= m; i++){
+    const cur = [i];
+    for(let j = 1; j <= n; j++){
+      cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+// lower score = better match, -1 = no match
+function matchScore(q, name, mobile){
+  if(!q) return 5;
+  if(name.startsWith(q)) return 0;
+  const words = name.split(' ');
+  if(words.some(w => w.startsWith(q))) return 1;
+  if(name.includes(q)) return 2;
+  const qd = q.replace(/\D/g, '');
+  if(/^[\d\s+\-]+$/.test(q) && qd.length >= 3 && String(mobile || '').replace(/\D/g, '').includes(qd)) return 3;
+  if(q.length >= 4){
+    const tol = q.length >= 8 ? 2 : 1;
+    let best = 99;
+    [name.slice(0, q.length)].concat(words.map(w => w.slice(0, q.length))).forEach(c => {
+      const d = editDist(q, c);
+      if(d < best) best = d;
+    });
+    if(best <= tol) return 4 + best;
+  }
+  return -1;
+}
+function customerList(){
+  return [...CUST_BAL.keys()].map(k => ({ name: k, bal: CUST_BAL.get(k), mobile: (CUST_INFO.get(k) || {}).mobile || '', address: (CUST_INFO.get(k) || {}).address || '' }));
+}
+function supplierList(){
+  const keys = new Set([...KNOWN_SUPPLIERS, ...SUP_BAL.keys()]);
+  return [...keys].map(k => ({ name: k, bal: SUP_BAL.has(k) ? SUP_BAL.get(k) : null, mobile: (SUP_INFO.get(k) || {}).mobile || '', address: (SUP_INFO.get(k) || {}).address || '' }));
+}
+function setupSuggest(inputEl, boxEl, getList, onPick, onType){
+  let items = [], active = -1;
+  function hide(){ boxEl.classList.remove('show'); active = -1; }
+  function pick(p){ inputEl.value = p.name; hide(); onPick(p); }
+  function render(){
+    const q = ledgerKey(inputEl.value);
+    items = getList()
+      .map(p => ({ p: p, s: matchScore(q, p.name, p.mobile) }))
+      .filter(x => x.s >= 0)
+      .sort((a, b) => a.s - b.s || a.p.name.localeCompare(b.p.name))
+      .slice(0, 8).map(x => x.p);
+    boxEl.innerHTML = '';
+    if(!items.length || (items.length === 1 && items[0].name === q)){ hide(); return; }
+    items.forEach((p, idx) => {
+      const d = document.createElement('div');
+      d.className = 'sugg-item' + (idx === active ? ' active' : '');
+      let sub = [];
+      if(p.mobile) sub.push(esc(p.mobile));
+      if(p.address) sub.push(esc(p.address));
+      if(p.bal) sub.push(p.bal > 0 ? '<span class="sugg-due">Due ' + fmt2(p.bal) + '</span>' : '<span class="sugg-adv">Advance ' + fmt2(Math.abs(p.bal)) + '</span>');
+      d.innerHTML = '<div class="sugg-name">' + esc(p.name) + '</div>' + (sub.length ? '<div class="sugg-sub">' + sub.join(' &nbsp;•&nbsp; ') + '</div>' : '');
+      d.addEventListener('mousedown', ev => { ev.preventDefault(); pick(p); });
+      boxEl.appendChild(d);
+    });
+    boxEl.classList.add('show');
+  }
+  inputEl.addEventListener('input', () => { onType(); active = -1; render(); });
+  inputEl.addEventListener('focus', () => { if(ledgerKey(inputEl.value)) render(); });
+  inputEl.addEventListener('blur', () => setTimeout(hide, 120));
+  inputEl.addEventListener('keydown', e => {
+    if(!boxEl.classList.contains('show')) return;
+    if(e.key === 'ArrowDown'){ e.preventDefault(); active = Math.min(items.length - 1, active + 1); render(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); active = Math.max(0, active - 1); render(); }
+    else if(e.key === 'Enter' && active >= 0){ e.preventDefault(); pick(items[active]); }
+    else if(e.key === 'Escape'){ hide(); }
+  });
+}
+setupSuggest(customerNameEl, document.getElementById('custSugg'), customerList,
+  () => { prevManualSale = false; applySale(); },
+  () => { clearAuto(customerMobileEl, customerAddressEl, AUTO_CUST); prevManualSale = false; applySale(); });
+setupSuggest(supplierNameEl, document.getElementById('supSugg'), supplierList,
+  () => { prevManualPur = false; applyPur(); },
+  () => { clearAuto(supplierMobileEl, supplierAddressEl, AUTO_SUP); prevManualPur = false; applyPur(); });
 
 /* ================= PURCHASE ================= */
 function addToPurchase(item, isNew){
@@ -1395,6 +1517,8 @@ function preparePurchasePrintArea(){
   document.getElementById('qDate').textContent = fmtPurchaseDate();
   document.getElementById('qSupplier').textContent = supplierNameEl.value.trim() || '—';
   document.getElementById('qBillNo').textContent = supplierBillNoEl.value.trim() || '—';
+  document.getElementById('qSupAddress').textContent = supplierAddressEl.value.trim() || '—';
+  document.getElementById('qSupMobile').textContent = supplierMobileEl.value.trim() || '—';
   const tbody = document.getElementById('qTableBody');
   tbody.innerHTML = '';
   pbill.forEach((p, idx) => {
@@ -1538,6 +1662,8 @@ pConfirmBtn.addEventListener('click', async () => {
     pbill = [];
     resetPurchaseDiscount();
     supplierNameEl.value = '';
+    supplierMobileEl.value = '';
+    supplierAddressEl.value = '';
     supplierBillNoEl.value = '';
     setTodayPurchaseDate();
     renderPurchase();
@@ -1565,7 +1691,7 @@ pPaidFullBtn.addEventListener('click', () => {
   pPaidInput.value = Math.max(0, dueCalc(lastPurNet, pPrevInput, pPrevType).final).toFixed(2);
   updatePurchaseTotals();
 });
-supplierNameEl.addEventListener('input', () => { prevManualPur = false; applyPur(); });
+
 document.getElementById('addMoreSale').addEventListener('click', goToSearch);
 document.getElementById('addMorePurchase').addEventListener('click', goToSearch);
 searchInput.addEventListener('input', renderResults);
