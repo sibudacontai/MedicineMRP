@@ -19,7 +19,7 @@
   }
   *{box-sizing:border-box;}
   body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#173229;}
-  #app{max-width:540px;margin:0 auto;padding-bottom:215px;}
+  #app{max-width:540px;margin:0 auto;padding-bottom:240px;}
 
   /* Mode visibility */
   body.mode-purchase .sale-only{display:none !important;}
@@ -68,6 +68,10 @@
   body.mode-purchase #addedMsg{color:var(--amber);}
   .add-more-btn{display:block;width:100%;margin-top:10px;border:2px dashed var(--teal);background:#fff;color:var(--teal-dark);border-radius:12px;padding:12px;font-weight:bold;font-size:14px;cursor:pointer;font-family:Arial,Helvetica,sans-serif;}
   body.mode-purchase .add-more-btn{border-color:var(--amber);color:var(--amber);}
+  .ledger-hint{font-size:12px;font-weight:bold;color:var(--amber);padding:6px 2px 0;min-height:0;}
+  .ledger-hint:empty{display:none;}
+  .mini-btn{border:none;border-radius:7px;background:#fff;color:var(--teal-dark);font-weight:bold;font-size:11px;padding:5px 7px;cursor:pointer;font-family:Arial,Helvetica,sans-serif;}
+  body.mode-purchase .mini-btn{color:var(--amber);}
   .results{padding:10px 20px 0;display:flex;flex-direction:column;gap:8px;}
   .result-item{background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px rgba(15,60,45,.06);}
   .r-name{font-weight:bold;font-size:14.5px;}
@@ -122,15 +126,16 @@
   .total-bar{position:fixed;bottom:0;left:0;right:0;background:var(--teal-dark);color:#fff;padding:9px 20px 10px;box-shadow:0 -2px 10px rgba(0,0,0,.12);}
   body.mode-purchase .total-bar{background:var(--amber);}
   .total-bar-inner{max-width:540px;margin:0 auto;}
-  .total-row-combo{display:flex;gap:14px;padding:2px 0;}
+  .total-row-combo{display:flex;gap:8px;padding:2px 0;}
+  .total-row-combo .combo-col:first-child{flex:1.45;}
   .combo-col{flex:1;display:flex;flex-direction:column;}
   .combo-label{font-size:11px;color:rgba(255,255,255,.75);}
   .combo-value{font-size:14px;font-weight:bold;}
   .combo-value.net-value{font-size:16px;}
   .total-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-size:13px;}
   .discount-inputs{display:flex;gap:5px;align-items:center;}
-  .discount-inputs input{width:56px;border:none;border-radius:7px;padding:4px 6px;font-size:13px;font-family:Arial,Helvetica,sans-serif;text-align:left;}
-  .discount-inputs select{border:none;border-radius:7px;padding:4px 5px;font-size:12px;font-family:Arial,Helvetica,sans-serif;color:var(--teal-dark);font-weight:bold;}
+  .discount-inputs input{width:74px;min-width:0;border:none;border-radius:7px;padding:4px 4px;font-size:12.5px;font-family:Arial,Helvetica,sans-serif;text-align:left;}
+  .discount-inputs select{border:none;border-radius:7px;padding:4px 2px;font-size:11.5px;min-width:0;max-width:64px;font-family:Arial,Helvetica,sans-serif;color:var(--teal-dark);font-weight:bold;}
   .bill-btns{display:flex;gap:5px;margin-top:6px;}
   .bill-btns button{flex:1;border:none;border-radius:8px;padding:8px 3px;font-weight:bold;font-size:10.5px;cursor:pointer;font-family:Arial,Helvetica,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
   #clearAll,#pClearAll{background:rgba(255,255,255,.15);color:#fff;}
@@ -194,6 +199,8 @@
 </style>
 </head>
 <body class="mode-sale">
+<datalist id="custList"></datalist>
+<datalist id="supList"></datalist>
 <div id="app">
 
   <header>
@@ -223,7 +230,7 @@
     <div class="invoice-row">
       <div class="invoice-field">
         <label>Patient Name</label>
-        <input type="text" id="customerName" placeholder="(optional)" />
+        <input type="text" id="customerName" placeholder="(optional)" list="custList" autocomplete="off" />
       </div>
       <div class="invoice-field">
         <label>Address</label>
@@ -234,6 +241,7 @@
         <input type="text" id="customerMobile" placeholder="(optional)" />
       </div>
     </div>
+    <div id="custHint" class="ledger-hint"></div>
   </div>
 
   <!-- PURCHASE: supplier info -->
@@ -251,13 +259,14 @@
     <div class="invoice-row">
       <div class="invoice-field">
         <label>Supplier / Distributor</label>
-        <input type="text" id="supplierName" placeholder="e.g. Sen Pharma" />
+        <input type="text" id="supplierName" placeholder="e.g. Sen Pharma" list="supList" autocomplete="off" />
       </div>
       <div class="invoice-field">
         <label>Supplier Bill No</label>
         <input type="text" id="supplierBillNo" placeholder="(optional)" />
       </div>
     </div>
+    <div id="supHint" class="ledger-hint"></div>
   </div>
 
   <div class="search-wrap">
@@ -310,12 +319,12 @@
       <div class="total-row-combo">
         <div class="combo-col">
           <span class="combo-label">Total Amount</span>
-          <span class="combo-value" id="totalAmt">Rs. 0</span>
+          <span class="combo-value" id="totalAmt">Rs. 0.00</span>
         </div>
         <div class="combo-col">
           <span class="combo-label">Discount <span id="discountUnitLabel">(Rs.)</span></span>
           <span class="combo-value discount-inputs">
-            <input type="number" id="discountInput" min="0" value="0" />
+            <input type="number" id="discountInput" min="0" value="0.00" />
             <select id="discountType">
               <option value="flat">Rs.</option>
               <option value="percent">%</option>
@@ -324,15 +333,15 @@
         </div>
         <div class="combo-col">
           <span class="combo-label">Net Amount</span>
-          <span class="combo-value net-value" id="netAmt">Rs. 0</span>
+          <span class="combo-value net-value" id="netAmt">Rs. 0.00</span>
         </div>
       </div>
-      <div class="total-row" id="discountAmtRow" style="display:none;"><span>Discount Amount</span><span id="discountAmtDisplay">Rs. 0</span></div>
+      <div class="total-row" id="discountAmtRow" style="display:none;"><span>Discount Amount</span><span id="discountAmtDisplay">Rs. 0.00</span></div>
       <div class="total-row-combo">
         <div class="combo-col">
           <span class="combo-label">Pre Due / Advance</span>
           <span class="combo-value discount-inputs">
-            <input type="number" id="prevInput" min="0" value="0" />
+            <input type="number" id="prevInput" min="0" value="0.00" />
             <select id="prevType">
               <option value="due">Due</option>
               <option value="advance">Advance</option>
@@ -341,9 +350,17 @@
         </div>
         <div class="combo-col">
           <span class="combo-label" id="netDueLabel">Net Due / Advance</span>
-          <span class="combo-value net-value" id="netDueAmt">Rs. 0</span>
+          <span class="combo-value net-value" id="netDueAmt">Rs. 0.00</span>
+        </div>
+        <div class="combo-col">
+          <span class="combo-label">Paid Now</span>
+          <span class="combo-value discount-inputs">
+            <input type="number" id="paidInput" min="0" value="0.00" />
+            <button type="button" class="mini-btn" id="paidFullBtn">Full</button>
+          </span>
         </div>
       </div>
+      <div class="total-row" id="balRow" style="display:none;"><span id="balLabel">Balance</span><span id="balAmt">Rs. 0.00</span></div>
       <div class="bill-btns">
         <button id="clearAll">Clear All</button>
         <button id="printBtn" disabled>🖨 Print</button>
@@ -359,13 +376,13 @@
       <div class="total-row-combo">
         <div class="combo-col">
           <span class="combo-label">Total Amount</span>
-          <span class="combo-value" id="pTotalCost">Rs. 0</span>
+          <span class="combo-value" id="pTotalCost">Rs. 0.00</span>
           <span id="pTotalItems" style="display:none">0</span>
         </div>
         <div class="combo-col">
           <span class="combo-label">Discount <span id="pDiscountUnitLabel">(Rs.)</span></span>
           <span class="combo-value discount-inputs">
-            <input type="number" id="pDiscountInput" min="0" value="0" />
+            <input type="number" id="pDiscountInput" min="0" value="0.00" />
             <select id="pDiscountType">
               <option value="flat">Rs.</option>
               <option value="percent">%</option>
@@ -374,15 +391,15 @@
         </div>
         <div class="combo-col">
           <span class="combo-label">Net Amount</span>
-          <span class="combo-value net-value" id="pNetCost">Rs. 0</span>
+          <span class="combo-value net-value" id="pNetCost">Rs. 0.00</span>
         </div>
       </div>
-      <div class="total-row" id="pDiscountAmtRow" style="display:none;"><span>Discount Amount</span><span id="pDiscountAmtDisplay">Rs. 0</span></div>
+      <div class="total-row" id="pDiscountAmtRow" style="display:none;"><span>Discount Amount</span><span id="pDiscountAmtDisplay">Rs. 0.00</span></div>
       <div class="total-row-combo">
         <div class="combo-col">
           <span class="combo-label">Pre Due / Advance</span>
           <span class="combo-value discount-inputs">
-            <input type="number" id="pPrevInput" min="0" value="0" />
+            <input type="number" id="pPrevInput" min="0" value="0.00" />
             <select id="pPrevType">
               <option value="due">Due</option>
               <option value="advance">Advance</option>
@@ -391,9 +408,17 @@
         </div>
         <div class="combo-col">
           <span class="combo-label" id="pNetDueLabel">Net Due / Advance</span>
-          <span class="combo-value net-value" id="pNetDueAmt">Rs. 0</span>
+          <span class="combo-value net-value" id="pNetDueAmt">Rs. 0.00</span>
+        </div>
+        <div class="combo-col">
+          <span class="combo-label">Paid Now</span>
+          <span class="combo-value discount-inputs">
+            <input type="number" id="pPaidInput" min="0" value="0.00" />
+            <button type="button" class="mini-btn" id="pPaidFullBtn">Full</button>
+          </span>
         </div>
       </div>
+      <div class="total-row" id="pBalRow" style="display:none;"><span id="pBalLabel">Balance</span><span id="pBalAmt">Rs. 0.00</span></div>
       <div class="bill-btns">
         <button id="pClearAll">Clear All</button>
         <button id="pPrintBtn" disabled>🖨 Print</button>
@@ -446,8 +471,10 @@
     <div><span>Total Amount</span><span id="pTotal"></span></div>
     <div><span>Discount</span><span id="pDiscount"></span></div>
     <div class="net"><span>Net Amount</span><span id="pNet"></span></div>
-    <div id="pPrevRow" style="display:none;"><span id="pPrevLabel"></span><span id="pPrevVal"></span></div>
-    <div class="net" id="pFinalRow" style="display:none;"><span id="pFinalLabel"></span><span id="pFinalVal"></span></div>
+    <div id="sPrevRow" style="display:none;"><span id="sPrevLabel"></span><span id="sPrevVal"></span></div>
+    <div class="net" id="sFinalRow" style="display:none;"><span id="sFinalLabel"></span><span id="sFinalVal"></span></div>
+    <div id="sPaidRow" style="display:none;"><span id="sPaidLabel"></span><span id="sPaidVal"></span></div>
+    <div class="net" id="sBalRow" style="display:none;"><span id="sBalLabel"></span><span id="sBalVal"></span></div>
   </div>
   <div class="p-footer">Thank you. Get well soon.</div>
 </div>
@@ -475,6 +502,8 @@
     <div class="net"><span>Net Amount</span><span id="qNet"></span></div>
     <div id="qPrevRow" style="display:none;"><span id="qPrevLabel"></span><span id="qPrevVal"></span></div>
     <div class="net" id="qFinalRow" style="display:none;"><span id="qFinalLabel"></span><span id="qFinalVal"></span></div>
+    <div id="qPaidRow" style="display:none;"><span id="qPaidLabel"></span><span id="qPaidVal"></span></div>
+    <div class="net" id="qBalRow" style="display:none;"><span id="qBalLabel"></span><span id="qBalVal"></span></div>
   </div>
   <div class="p-footer">Purchase record</div>
 </div>
@@ -521,6 +550,11 @@ const prevInput = document.getElementById('prevInput');
 const prevType = document.getElementById('prevType');
 const netDueLabel = document.getElementById('netDueLabel');
 const netDueAmt = document.getElementById('netDueAmt');
+const paidInput = document.getElementById('paidInput');
+const paidFullBtn = document.getElementById('paidFullBtn');
+const balRow = document.getElementById('balRow');
+const balLabel = document.getElementById('balLabel');
+const balAmt = document.getElementById('balAmt');
 
 // purchase elements
 const modeSaleBtn = document.getElementById('modeSaleBtn');
@@ -548,31 +582,62 @@ const pPrevInput = document.getElementById('pPrevInput');
 const pPrevType = document.getElementById('pPrevType');
 const pNetDueLabel = document.getElementById('pNetDueLabel');
 const pNetDueAmt = document.getElementById('pNetDueAmt');
+const pPaidInput = document.getElementById('pPaidInput');
+const pPaidFullBtn = document.getElementById('pPaidFullBtn');
+const pBalRow = document.getElementById('pBalRow');
+const pBalLabel = document.getElementById('pBalLabel');
+const pBalAmt = document.getElementById('pBalAmt');
 
 function dueCalc(net, inputEl, typeEl){
   let raw = parseFloat(inputEl.value);
   if(isNaN(raw) || raw < 0) raw = 0;
   const signed = typeEl.value === 'advance' ? -raw : raw;
-  return { raw: raw, final: Math.round((net + signed) * 100) / 100 };
+  return { raw: raw, signed: signed, final: Math.round((net + signed) * 100) / 100 };
 }
 function showDue(net, inputEl, typeEl, labelEl, valEl){
   const c = dueCalc(net, inputEl, typeEl);
   labelEl.textContent = c.raw === 0 ? 'Net Due / Advance' : (c.final >= 0 ? 'Net Due' : 'Net Advance');
   valEl.textContent = formatRs(Math.abs(c.final));
 }
-function fillDuePrint(prefix, net, inputEl, typeEl){
+function fillDuePrint(prefix, net, inputEl, typeEl, paidEl){
   const c = dueCalc(net, inputEl, typeEl);
-  const prevRow = document.getElementById(prefix + 'PrevRow');
-  const finalRow = document.getElementById(prefix + 'FinalRow');
-  if(c.raw === 0){ prevRow.style.display = 'none'; finalRow.style.display = 'none'; return; }
-  prevRow.style.display = 'flex'; finalRow.style.display = 'flex';
+  let paid = parseFloat(paidEl.value);
+  if(isNaN(paid) || paid < 0) paid = 0;
+  const ids = ['PrevRow', 'FinalRow', 'PaidRow', 'BalRow'];
+  const el = {};
+  ids.forEach(k => { el[k] = document.getElementById(prefix + k); el[k].style.display = 'none'; });
+  if(c.raw === 0 && paid === 0) return;
   const adv = typeEl.value === 'advance';
-  document.getElementById(prefix + 'PrevLabel').textContent = adv ? 'Pre Advance' : 'Pre Due';
-  document.getElementById(prefix + 'PrevVal').textContent = (adv ? '- ' : '+ ') + formatRs(c.raw);
-  document.getElementById(prefix + 'FinalLabel').textContent = c.final >= 0 ? 'Net Due' : 'Net Advance';
-  document.getElementById(prefix + 'FinalVal').textContent = formatRs(Math.abs(c.final));
+  const setTxt = (k, label, val) => {
+    document.getElementById(prefix + k + 'Label').textContent = label;
+    document.getElementById(prefix + k + 'Val').textContent = val;
+  };
+  if(c.raw !== 0){
+    el.PrevRow.style.display = 'flex';
+    setTxt('Prev', adv ? 'Pre Advance' : 'Pre Due', (adv ? '- ' : '+ ') + formatRs(c.raw));
+  }
+  el.FinalRow.style.display = 'flex';
+  setTxt('Final', c.final >= 0 ? 'Net Due' : 'Net Advance', formatRs(Math.abs(c.final)));
+  if(paid > 0){
+    const bal = Math.round((c.final - paid) * 100) / 100;
+    el.PaidRow.style.display = 'flex';
+    setTxt('Paid', 'Paid', formatRs(paid));
+    el.BalRow.style.display = 'flex';
+    setTxt('Bal', bal > 0 ? 'Balance Due' : (bal < 0 ? 'Advance Balance' : 'Balance'), formatRs(Math.abs(bal)));
+  }
 }
-function resetSaleDue(){ prevInput.value = 0; prevType.value = 'due'; }
+function refreshBalance(final, paidEl, rowEl, labelEl, amtEl, hasParty){
+  let paid = parseFloat(paidEl.value);
+  if(isNaN(paid) || paid < 0) paid = 0;
+  const bal = Math.round((final - paid) * 100) / 100;
+  if(!hasParty && paid === 0){ rowEl.style.display = 'none'; return bal; }
+  rowEl.style.display = 'flex';
+  const suffix = hasParty ? ' (Ledger-এ জমা হবে)' : '';
+  labelEl.textContent = (bal > 0 ? 'Balance Due' : (bal < 0 ? 'Advance' : 'Balance clear')) + suffix;
+  amtEl.textContent = formatRs(Math.abs(bal));
+  return bal;
+}
+function resetSaleDue(){ prevInput.value = '0.00'; prevType.value = 'due'; paidInput.value = '0.00'; prevManualSale = false; }
 
 let addedTimer = null;
 let autoInvoiceDate = '', autoPurchaseDate = '';
@@ -600,7 +665,13 @@ function goToSearch(){
   setTimeout(() => searchInput.focus({ preventScroll: true }), 350);
 }
 
-function formatRs(n){ return 'Rs. ' + Number(n).toLocaleString('en-IN'); }
+function fmt2(n){
+  n = Number(n);
+  if(isNaN(n)) n = 0;
+  return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function formatRs(n){ return 'Rs. ' + fmt2(n); }
+function r2(n){ return (Math.round(Number(n || 0) * 100) / 100).toFixed(2); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 /* ---------- Mode switch ---------- */
@@ -701,6 +772,7 @@ async function syncFromSheet(silent){
     const rows = parseCSV(text);
     let startIdx = 0;
     if(rows.length && /medicine|name/i.test(rows[0][0] || '')) startIdx = 1;
+    KNOWN_SUPPLIERS = new Set();
     const newItems = [];
     for(let i = startIdx; i < rows.length; i++){
       const r = rows[i];
@@ -712,6 +784,8 @@ async function syncFromSheet(silent){
       const price = parseFloat(priceRaw);
       const batchNo = (r[3] || '').trim();
       const expDate = (r[4] || '').trim();
+      const supCell = (r[5] || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      if(supCell) KNOWN_SUPPLIERS.add(supCell);
       if(!name || isNaN(stock)) continue;
       newItems.push({ name: name.toUpperCase(), stock, price: isNaN(price) ? 0 : price, batchNo, expDate });
     }
@@ -722,6 +796,7 @@ async function syncFromSheet(silent){
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       setSyncStatus('Synced ✓ ' + ITEMS.length + ' items (' + hh + ':' + mm + ')');
+      loadLedgers();
     } else {
       setSyncStatus('Sync failed — কোনো row পাওয়া যায়নি');
     }
@@ -752,7 +827,7 @@ function renderResults(){
     row.innerHTML = `
       <div>
         <div class="r-name">${esc(item.name)}</div>
-        <div class="r-stock ${low ? 'low' : ''}">Stock: ${item.stock}${low ? ' (কম!)' : ''} &nbsp;•&nbsp; Rs. ${item.price}</div>
+        <div class="r-stock ${low ? 'low' : ''}">Stock: ${item.stock}${low ? ' (কম!)' : ''} &nbsp;•&nbsp; Rs. ${fmt2(item.price)}</div>
         ${batchLine}
       </div>
       <button class="r-add">+</button>
@@ -822,11 +897,11 @@ function renderBill(){
       <div class="b-sl">${idx + 1}</div>
       <div class="b-info">
         <div class="b-name">${esc(b.name)}</div>
-        <div class="b-price">Rs. ${b.price} / unit</div>
+        <div class="b-price">Rs. ${fmt2(b.price)} / unit</div>
         ${batchLine}
       </div>
       <input type="number" class="b-qty" min="1" value="${b.qty}" data-idx="${idx}" />
-      <div class="b-linetotal">Rs. ${lineTotal}</div>
+      <div class="b-linetotal">Rs. ${fmt2(lineTotal)}</div>
       <button class="b-remove" data-idx="${idx}">✕</button>
     `;
     row.querySelector('.b-qty').addEventListener('input', (e) => {
@@ -878,18 +953,28 @@ function updateNetAmount(){
   if(net < 0) net = 0;
   netAmtEl.textContent = formatRs(net);
   showDue(net, prevInput, prevType, netDueLabel, netDueAmt);
+  lastSaleNet = net;
+  refreshBalance(dueCalc(net, prevInput, prevType).final, paidInput, balRow, balLabel, balAmt, !!ledgerKey(customerNameEl.value));
 }
 
 discountInput.addEventListener('input', updateNetAmount);
 discountTypeEl.addEventListener('change', updateNetAmount);
 prevInput.addEventListener('input', updateNetAmount);
 prevType.addEventListener('change', updateNetAmount);
+prevInput.addEventListener('input', () => { prevManualSale = true; });
+prevType.addEventListener('change', () => { prevManualSale = true; });
+paidInput.addEventListener('input', updateNetAmount);
+paidFullBtn.addEventListener('click', () => {
+  paidInput.value = Math.max(0, dueCalc(lastSaleNet, prevInput, prevType).final).toFixed(2);
+  updateNetAmount();
+});
+customerNameEl.addEventListener('input', () => { prevManualSale = false; applySale(); });
 
 clearAllBtn.addEventListener('click', () => {
   if(bill.length === 0) return;
   if(confirm('বিল থেকে সব মুছে ফেলবে?')){
     bill = [];
-    discountInput.value = 0;
+    discountInput.value = '0.00';
     discountTypeEl.value = 'flat';
     resetSaleDue();
     renderBill();
@@ -908,7 +993,7 @@ function preparePrintArea(){
   tbody.innerHTML = '';
   bill.forEach((b, idx) => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${idx + 1}</td><td>${esc(b.name)}</td><td>${esc(b.batchNo || '—')}</td><td>${esc(b.expDate || '—')}</td><td class="num">${b.qty}</td><td class="num">${b.price}</td><td class="num">${b.qty * b.price}</td>`;
+    tr.innerHTML = `<td>${idx + 1}</td><td>${esc(b.name)}</td><td>${esc(b.batchNo || '—')}</td><td>${esc(b.expDate || '—')}</td><td class="num">${b.qty}</td><td class="num">${fmt2(b.price)}</td><td class="num">${fmt2(b.qty * b.price)}</td>`;
     tbody.appendChild(tr);
   });
 
@@ -925,7 +1010,7 @@ function preparePrintArea(){
   }
   document.getElementById('pDiscount').textContent = discLabel;
   document.getElementById('pNet').textContent = formatRs(net);
-  fillDuePrint('p', net, prevInput, prevType);
+  fillDuePrint('s', net, prevInput, prevType, paidInput);
 }
 
 printBtn.addEventListener('click', () => {
@@ -1026,6 +1111,10 @@ whatsappBtn.addEventListener('click', async () => {
 checkoutBtn.addEventListener('click', async () => {
   const cfg = getConfig();
   if(!cfg.scriptUrl){ checkoutMsg.textContent = 'Settings-এ Apps Script URL বসাও ⚙'; return; }
+  const ledgerPayload = buildSaleLedger();
+  if(ledgerPayload && ledgerPayload.newBalance !== 0){
+    if(!confirm(confirmLedgerText(ledgerPayload))) return;
+  }
   checkoutBtn.disabled = true;
   checkoutMsg.textContent = 'Stock update হচ্ছে…';
   let allOk = true;
@@ -1041,9 +1130,12 @@ checkoutBtn.addEventListener('click', async () => {
     } catch(err){ allOk = false; }
   }
   if(allOk){
-    checkoutMsg.textContent = 'বিল সম্পন্ন ✓ Stock আপডেট হয়ে গেছে';
+    let ledgerOk = true;
+    if(ledgerPayload) ledgerOk = await postLedger(cfg, ledgerPayload);
+    const finalMsg = ledgerOk ? 'বিল সম্পন্ন ✓ Stock আপডেট হয়ে গেছে' : '⚠ Stock আপডেট হয়েছে, কিন্তু Ledger আপডেট হয়নি — Apps Script নতুন version deploy করা আছে কিনা দেখো';
+    checkoutMsg.textContent = finalMsg;
     bill = [];
-    discountInput.value = 0;
+    discountInput.value = '0.00';
     discountTypeEl.value = 'flat';
     resetSaleDue();
     renderBill();
@@ -1052,11 +1144,119 @@ checkoutBtn.addEventListener('click', async () => {
     customerNameEl.value = '';
     customerMobileEl.value = '';
     customerAddressEl.value = '';
+    applySale();
+    checkoutMsg.textContent = finalMsg;
   } else {
     checkoutMsg.textContent = 'কিছু item update করতে সমস্যা হয়েছে — আবার চেষ্টা করো';
     checkoutBtn.disabled = false;
   }
 });
+
+/* ================= LEDGER (customer / supplier balances) ================= */
+// Balance sign: + = Due, - = Advance
+let KNOWN_SUPPLIERS = new Set();
+let lastSaleNet = 0, lastPurNet = 0;
+let prevManualSale = false, prevManualPur = false;
+let pendingPurLedger = null;
+const CUST_BAL = new Map(), SUP_BAL = new Map();
+
+function ledgerKey(n){ return String(n || '').trim().replace(/\s+/g, ' ').toUpperCase(); }
+
+async function fetchBalances(sheetId, tab, map){
+  try{
+    const url = 'https://docs.google.com/spreadsheets/d/' + sheetId + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(tab);
+    const res = await fetch(url, { cache: 'no-store' });
+    if(!res.ok) return;
+    const rows = parseCSV(await res.text());
+    if(!rows.length || !/^party/i.test((rows[0][0] || '').trim()) || !/balance/i.test(rows[0][1] || '')) return;
+    map.clear();
+    for(let i = 1; i < rows.length; i++){
+      const k = ledgerKey(rows[i][0]);
+      const v = parseFloat(String(rows[i][1] || '').replace(/,/g, ''));
+      if(k && !isNaN(v)) map.set(k, v);
+    }
+  } catch(e){ /* ignore */ }
+}
+function fillDatalists(){
+  const cl = document.getElementById('custList');
+  const sl = document.getElementById('supList');
+  cl.innerHTML = '';
+  sl.innerHTML = '';
+  [...CUST_BAL.keys()].sort().forEach(k => { const o = document.createElement('option'); o.value = k; cl.appendChild(o); });
+  const sups = new Set([...KNOWN_SUPPLIERS, ...SUP_BAL.keys()]);
+  [...sups].sort().forEach(k => { const o = document.createElement('option'); o.value = k; sl.appendChild(o); });
+}
+async function loadLedgers(){
+  const cfg = getConfig();
+  if(!cfg.sheetId) return;
+  await Promise.all([
+    fetchBalances(cfg.sheetId, 'Customer Balances', CUST_BAL),
+    fetchBalances(cfg.sheetId, 'Supplier Balances', SUP_BAL)
+  ]);
+  fillDatalists();
+  applySale();
+  applyPur();
+}
+function applyPrev(map, nameEl, inputEl, typeEl, hintEl, manual){
+  const key = ledgerKey(nameEl.value);
+  const has = key && map.has(key);
+  const bal = has ? map.get(key) : 0;
+  if(!key){ hintEl.textContent = ''; }
+  else if(!has){ hintEl.textContent = 'নতুন পার্টি — আগের কোনো ব্যালেন্স নেই'; }
+  else if(bal > 0){ hintEl.textContent = 'আগের ব্যালেন্স: ' + formatRs(bal) + ' Due'; }
+  else if(bal < 0){ hintEl.textContent = 'আগের ব্যালেন্স: ' + formatRs(Math.abs(bal)) + ' Advance'; }
+  else { hintEl.textContent = 'আগের ব্যালেন্স: কিছু নেই (clear)'; }
+  if(manual) return;
+  inputEl.value = bal ? Math.abs(bal).toFixed(2) : '0.00';
+  typeEl.value = bal < 0 ? 'advance' : 'due';
+}
+function applySale(){
+  applyPrev(CUST_BAL, customerNameEl, prevInput, prevType, document.getElementById('custHint'), prevManualSale);
+  updateNetAmount();
+}
+function applyPur(){
+  applyPrev(SUP_BAL, supplierNameEl, pPrevInput, pPrevType, document.getElementById('supHint'), prevManualPur);
+  updatePurchaseTotals();
+}
+
+function buildLedgerPayload(kind, party, mobile, refNo, dateIso, net, inputEl, typeEl, paidEl){
+  const key = ledgerKey(party);
+  if(!key) return null;
+  const c = dueCalc(net, inputEl, typeEl);
+  let paid = parseFloat(paidEl.value);
+  if(isNaN(paid) || paid < 0) paid = 0;
+  return {
+    action: 'ledger', kind: kind, party: key, mobile: mobile || '',
+    refNo: refNo, date: dateIso || todayISO(),
+    billAmount: net, prevBalance: c.signed, paid: paid,
+    newBalance: Math.round((c.final - paid) * 100) / 100
+  };
+}
+function buildSaleLedger(){
+  return buildLedgerPayload('customer', customerNameEl.value, customerMobileEl.value.trim(), invoiceNoEl.value, invoiceDateEl.value, lastSaleNet, prevInput, prevType, paidInput);
+}
+function buildPurLedger(){
+  return buildLedgerPayload('supplier', supplierNameEl.value, '', purchaseRefEl.value, purchaseDateEl.value, lastPurNet, pPrevInput, pPrevType, pPaidInput);
+}
+function confirmLedgerText(pl){
+  const bal = pl.newBalance;
+  return pl.party + '\n'
+    + 'আগের ব্যালেন্স + এই বিল: ' + formatRs(Math.round((pl.prevBalance + pl.billAmount) * 100) / 100) + '\n'
+    + 'Paid: ' + formatRs(pl.paid) + '\n'
+    + (bal > 0 ? 'বাকি (Due): ' : 'Advance: ') + formatRs(Math.abs(bal)) + '\n\n'
+    + 'এটা Ledger-এ জমা হবে। ঠিক আছে?';
+}
+async function postLedger(cfg, payload){
+  try{
+    const res = await fetch(cfg.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    return !!data.success;
+  } catch(err){ return false; }
+}
 
 /* ================= PURCHASE ================= */
 function addToPurchase(item, isNew){
@@ -1094,10 +1294,13 @@ function computePurchaseDiscount(total){
   return Math.round(d * 100) / 100;
 }
 function resetPurchaseDiscount(){
-  pDiscountInput.value = 0;
+  pDiscountInput.value = '0.00';
   pDiscountType.value = 'flat';
-  pPrevInput.value = 0;
+  pPrevInput.value = '0.00';
   pPrevType.value = 'due';
+  pPaidInput.value = '0.00';
+  prevManualPur = false;
+  pendingPurLedger = null;
 }
 function updatePurchaseTotals(){
   pItemCountEl.textContent = pbill.length + ' items';
@@ -1116,6 +1319,8 @@ function updatePurchaseTotals(){
   const pNetV = Math.max(0, Math.round((pt - pd) * 100) / 100);
   pNetCostEl.textContent = formatRs(pNetV);
   showDue(pNetV, pPrevInput, pPrevType, pNetDueLabel, pNetDueAmt);
+  lastPurNet = pNetV;
+  refreshBalance(dueCalc(pNetV, pPrevInput, pPrevType).final, pPaidInput, pBalRow, pBalLabel, pBalAmt, !!ledgerKey(supplierNameEl.value));
   const none = pbill.length === 0;
   pConfirmBtn.disabled = none;
   pPrintBtn.disabled = none;
@@ -1146,9 +1351,15 @@ function renderPurchase(){
         <div><label>Sell Price (Rs.)</label><input type="number" min="0" step="any" data-f="price" value="${p.price || ''}" placeholder="0" /></div>
         <div><label>Batch No</label><input type="text" data-f="batchNo" value="${esc(p.batchNo)}" /></div>
         <div><label>Exp (MM/YYYY)</label><input type="text" data-f="expDate" value="${esc(p.expDate)}" placeholder="12/2027" /></div>
-        <div><label>Line Cost</label><input type="text" class="lineCost" readonly value="${Math.round(p.qty * p.cost * 100) / 100}" style="background:#f4f9f7;" /></div>
+        <div><label>Line Cost</label><input type="text" class="lineCost" readonly value="${r2(p.qty * p.cost)}" style="background:#f4f9f7;" /></div>
       </div>
     `;
+    row.querySelectorAll('input[data-f="cost"], input[data-f="price"]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const v = parseFloat(inp.value);
+        if(!isNaN(v) && v >= 0) inp.value = v.toFixed(2);
+      });
+    });
     row.querySelectorAll('input[data-f]').forEach(inp => {
       inp.addEventListener('input', (e) => {
         const f = e.target.dataset.f;
@@ -1159,7 +1370,7 @@ function renderPurchase(){
         } else {
           p[f] = e.target.value;
         }
-        row.querySelector('.lineCost').value = Math.round(p.qty * p.cost * 100) / 100;
+        row.querySelector('.lineCost').value = r2(p.qty * p.cost);
         updatePurchaseTotals();
       });
     });
@@ -1188,7 +1399,7 @@ function preparePurchasePrintArea(){
   tbody.innerHTML = '';
   pbill.forEach((p, idx) => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${idx + 1}</td><td>${esc(p.name)}</td><td>${esc(p.batchNo || '—')}</td><td>${esc(p.expDate || '—')}</td><td class="num">${p.qty}</td><td class="num">${p.cost}</td><td class="num">${Math.round(p.qty * p.cost * 100) / 100}</td>`;
+    tr.innerHTML = `<td>${idx + 1}</td><td>${esc(p.name)}</td><td>${esc(p.batchNo || '—')}</td><td>${esc(p.expDate || '—')}</td><td class="num">${p.qty}</td><td class="num">${fmt2(p.cost)}</td><td class="num">${fmt2(p.qty * p.cost)}</td>`;
     tbody.appendChild(tr);
   });
   const qt = Math.round(purchaseTotal() * 100) / 100;
@@ -1199,7 +1410,7 @@ function preparePurchasePrintArea(){
   document.getElementById('qDiscount').textContent = qLabel;
   const qNetV = Math.max(0, Math.round((qt - qd) * 100) / 100);
   document.getElementById('qNet').textContent = formatRs(qNetV);
-  fillDuePrint('q', qNetV, pPrevInput, pPrevType);
+  fillDuePrint('q', qNetV, pPrevInput, pPrevType, pPaidInput);
 }
 // Purchase PDF: SUPPLIER NAME_DD.MM.YYYY_SL NO
 function buildPurchaseFileName(){
@@ -1279,6 +1490,13 @@ pConfirmBtn.addEventListener('click', async () => {
     if(!p.price || p.price <= 0){ pMsg.textContent = p.name + ' — Sell Price দাও'; return; }
   }
 
+  let ledgerPayload = pendingPurLedger;
+  if(!ledgerPayload){
+    ledgerPayload = buildPurLedger();
+    if(ledgerPayload && ledgerPayload.newBalance !== 0){
+      if(!confirm(confirmLedgerText(ledgerPayload))) return;
+    }
+  }
   pConfirmBtn.disabled = true;
   pMsg.textContent = 'Stock যোগ হচ্ছে…';
   const supplier = supplierNameEl.value.trim();
@@ -1310,7 +1528,10 @@ pConfirmBtn.addEventListener('click', async () => {
   }
 
   if(failed.length === 0){
-    pMsg.textContent = 'Purchase সম্পন্ন ✓ Stock যোগ হয়ে গেছে';
+    let pLedgerOk = true;
+    if(ledgerPayload) pLedgerOk = await postLedger(cfg, ledgerPayload);
+    const pFinalMsg = pLedgerOk ? 'Purchase সম্পন্ন ✓ Stock যোগ হয়ে গেছে' : '⚠ Stock যোগ হয়েছে, কিন্তু Ledger আপডেট হয়নি — Apps Script নতুন version deploy করা আছে কিনা দেখো';
+    pMsg.textContent = pFinalMsg;
     const c = parseInt(localStorage.getItem('pharm_purchase_counter') || '0', 10) + 1;
     localStorage.setItem('pharm_purchase_counter', String(c));
     initPurchaseRef();
@@ -1320,11 +1541,13 @@ pConfirmBtn.addEventListener('click', async () => {
     supplierBillNoEl.value = '';
     setTodayPurchaseDate();
     renderPurchase();
-    pMsg.textContent = 'Purchase সম্পন্ন ✓ Stock যোগ হয়ে গেছে';
+    applyPur();
+    pMsg.textContent = pFinalMsg;
     syncFromSheet(true);
   } else {
     // keep only failed items so retry doesn't double-add the successful ones
     pbill = failed;
+    pendingPurLedger = ledgerPayload;
     renderPurchase();
     pMsg.textContent = failed.length + ' টা item যোগ হয়নি — আবার Confirm চাপো (বাকিগুলো যোগ হয়ে গেছে)';
   }
@@ -1335,6 +1558,14 @@ pDiscountInput.addEventListener('input', updatePurchaseTotals);
 pDiscountType.addEventListener('change', updatePurchaseTotals);
 pPrevInput.addEventListener('input', updatePurchaseTotals);
 pPrevType.addEventListener('change', updatePurchaseTotals);
+pPrevInput.addEventListener('input', () => { prevManualPur = true; });
+pPrevType.addEventListener('change', () => { prevManualPur = true; });
+pPaidInput.addEventListener('input', updatePurchaseTotals);
+pPaidFullBtn.addEventListener('click', () => {
+  pPaidInput.value = Math.max(0, dueCalc(lastPurNet, pPrevInput, pPrevType).final).toFixed(2);
+  updatePurchaseTotals();
+});
+supplierNameEl.addEventListener('input', () => { prevManualPur = false; applyPur(); });
 document.getElementById('addMoreSale').addEventListener('click', goToSearch);
 document.getElementById('addMorePurchase').addEventListener('click', goToSearch);
 searchInput.addEventListener('input', renderResults);
@@ -1347,6 +1578,15 @@ document.addEventListener('visibilitychange', () => {
   const t = todayISO();
   if(invoiceDateEl.value === autoInvoiceDate && autoInvoiceDate !== t){ autoInvoiceDate = t; invoiceDateEl.value = t; }
   if(purchaseDateEl.value === autoPurchaseDate && autoPurchaseDate !== t){ autoPurchaseDate = t; purchaseDateEl.value = t; }
+});
+
+['discountInput','pDiscountInput','prevInput','pPrevInput','paidInput','pPaidInput'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('change', () => {
+    let v = parseFloat(el.value);
+    if(isNaN(v) || v < 0) v = 0;
+    el.value = v.toFixed(2);
+  });
 });
 
 initInvoice();
